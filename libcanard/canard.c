@@ -127,13 +127,13 @@ static uint64_t splitmix64(uint64_t* const state)
 }
 
 // Obtains a decent-quality pseudo-random number in [0, bound). Returns 0 if bound<=1
-static uint64_t random(canard_t* const self, const uint64_t bound)
+static uint64_t random_(canard_t* const self, const uint64_t bound)
 {
     return (bound > 0) ? (splitmix64(&self->prng_state) % bound) : 0;
 }
 
 // Returns true with a probability of approximately 1/p_reciprocal. If p_reciprocal<=1, result is always true.
-static bool chance(canard_t* const self, const uint64_t p_reciprocal) { return random(self, p_reciprocal) == 0; }
+static bool chance(canard_t* const self, const uint64_t p_reciprocal) { return random_(self, p_reciprocal) == 0; }
 
 // Least significant bit at limb #0, bit #0.
 static void bitmap_set(uint64_t* const b, const size_t i) { b[i / 64U] |= (UINT64_C(1) << (i % 64U)); }
@@ -1930,7 +1930,7 @@ static void node_id_occupancy_update(canard_t* const self, const byte_t src)
     if (self->node_id == src) {
         // Uniformly pick a cleared bit from the bitmap. It will become our new node-ID.
         size_t id = 0;
-        size_t z  = (size_t)random(self, zc);
+        size_t z  = (size_t)random_(self, zc);
         CANARD_ASSERT(z < zc);
         while (z > 0) {
             if (!bitmap_test(self->node_id_occupancy_bitmap, id++)) {
@@ -1985,7 +1985,7 @@ bool canard_new(canard_t* const              self,
         self->mem               = memory;
         self->prng_state        = prng_seed ^ (uintptr_t)self;
         self->vtable            = vtable;
-        self->node_id           = (byte_t)(random(self, CANARD_NODE_ID_MAX) + 1U); // [1, 127]
+        self->node_id           = (byte_t)(random_(self, CANARD_NODE_ID_MAX) + 1U); // [1, 127]
         node_id_occupancy_reset(self);
     }
     return ok;

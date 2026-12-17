@@ -34,7 +34,7 @@ static void fill_bitmap_except(canard_t* self, const size_t* except, size_t exce
 
 // Find a seed where, inside node_id_occupancy_update for the given bitmap state:
 //   - chance(self, zc) returns want_purge
-//   - the subsequent random(self, zc) returns want_z
+//   - the subsequent random_(self, zc) returns want_z
 // The function simulates the two PRNG calls that happen when pc > cap/2.
 static uint64_t find_seed_dense(const uint64_t zc, const bool want_purge, const uint64_t want_z)
 {
@@ -46,7 +46,7 @@ static uint64_t find_seed_dense(const uint64_t zc, const bool want_purge, const 
         if (ch != want_purge) {
             continue;
         }
-        const uint64_t r = random(&probe, zc); // consumes another
+        const uint64_t r = random_(&probe, zc); // consumes another
         if (r == want_z) {
             return seed;
         }
