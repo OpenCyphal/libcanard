@@ -1,11 +1,11 @@
 name: Verification & Static Analysis
 on: [push, pull_request]
 env:
-  LLVM_VERSION: 20
+  LLVM_VERSION: 23
 jobs:
   debug:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         toolchain: ["clang", "gcc"]
@@ -26,10 +26,11 @@ jobs:
           sudo ./llvm.sh $LLVM_VERSION
           sudo apt-get update -y
           sudo apt-get -y install gcc-multilib g++-multilib clang-tidy-$LLVM_VERSION clang-format-$LLVM_VERSION cppcheck
-          sudo update-alternatives --install /usr/bin/clang-tidy clang-tidy /usr/bin/clang-tidy-$LLVM_VERSION 50
-          sudo update-alternatives --install /usr/bin/clang-format clang-format /usr/bin/clang-format-$LLVM_VERSION 50
-          sudo update-alternatives --set clang-tidy /usr/bin/clang-tidy-$LLVM_VERSION
-          sudo update-alternatives --set clang-format /usr/bin/clang-format-$LLVM_VERSION
+          for tool in clang clang++ clang-tidy clang-format; do
+            sudo update-alternatives --install "/usr/bin/$tool" "$tool" "/usr/bin/$tool-$LLVM_VERSION" 50
+            sudo update-alternatives --set "$tool" "/usr/bin/$tool-$LLVM_VERSION"
+          done
+          clang --version
           clang-tidy --version
           clang-format --version
       - run: >
