@@ -699,7 +699,8 @@ static void test_roundtrip_all_transfer_ids()
         tx_cap = full_tx_capture_t{};
         rx_cap = rx_capture_t{};
         // Advance the RX clock past the TID timeout so same TID is accepted again.
-        rx_ctx.now_val = static_cast<canard_us_t>(tid) * (CANARD_DEFAULT_TRANSFER_ID_TIMEOUT_us + 1);
+        rx_ctx.now_val =
+          static_cast<canard_us_t>(tid) * (static_cast<canard_us_t>(CANARD_DEFAULT_TRANSFER_ID_TIMEOUT_us) + 1);
 
         const uint_least8_t        payload_data[1] = { static_cast<uint_least8_t>(tid & 0xFFU) };
         const canard_bytes_chain_t payload         = { .bytes = { .size = 1, .data = payload_data }, .next = nullptr };

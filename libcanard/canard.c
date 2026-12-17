@@ -380,8 +380,8 @@ void canard_refcount_inc(const canard_bytes_t obj)
 {
     if (obj.data != NULL) {
         tx_frame_t* const frame = tx_frame_from_view(obj);
-        CANARD_ASSERT(frame->refcount > 0U);
-        ++frame->refcount; // TODO: if C11 is enabled, use stdatomic here
+        CANARD_ASSERT(frame->refcount > 0U); // NOLINT(*-security.ArrayBound)
+        ++frame->refcount;                   // TODO: if C11 is enabled, use stdatomic here
     }
 }
 
@@ -828,7 +828,8 @@ static void tx_eject_pending(canard_t* const self, const byte_t iface_index)
         const tx_frame_t* const frame      = tr->cursor[iface_index];
         tx_frame_t* const       frame_next = frame->next;
         // Clangd/Clang-Tidy bug: bitfield integer promotion rules are modeled incorrectly -- the cast is not redundant.
-        const uint32_t can_id  = ((uint32_t)tr->can_id_msb << 7U) | self->node_id; // NOLINT(*-readability-casting)
+        // NOLINTNEXTLINE(*-readability-casting,modernize-avoid-c-style-cast)
+        const uint32_t can_id  = ((uint32_t)tr->can_id_msb << 7U) | self->node_id;
         const bool     ejected = self->vtable->tx(
           self, tr->user_context, tr->deadline, iface_index, tr->fd != 0U, can_id, tx_frame_view(frame));
         if (!ejected) {
@@ -1237,7 +1238,8 @@ static void rx_slot_destroy(const canard_subscription_t* const sub, rx_slot_t* c
 static void rx_slot_advance(rx_slot_t* const slot, const canard_bytes_t payload)
 {
     if (slot->total_size < slot->extent) {
-        const size_t copy_size = smaller(payload.size, (size_t)(slot->extent - slot->total_size)); // NOLINT(*-casting)
+        const size_t copy_size = smaller(
+          payload.size, (size_t)(slot->extent - slot->total_size)); // NOLINT(*-casting,modernize-avoid-c-style-cast)
         (void)memcpy(&slot->payload[slot->total_size], payload.data, copy_size);
     }
     slot->total_size = (uint32_t)(slot->total_size + payload.size); // Before truncation.

@@ -58,6 +58,12 @@ Checks: >-
   -*-named-parameter,
   -misc-use-anonymous-namespace,
   -misc-use-internal-linkage,
+  -readability-trailing-comma,
+  -*-implicit-bool-conversion,
+CheckOptions:
+  # Callback parameter types must match the public vtables.
+  - key: misc-const-correctness.AnalyzeParameters
+    value: 'false'
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*\.hpp'
 FormatStyle: file
