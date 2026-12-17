@@ -766,13 +766,13 @@ static void test_golden_v0_single_frame_pressure(void)
     // Tail 0xC0 = SOT|EOT|toggle=0|TID=0. Payload = first 6 bytes.
     const byte_t payload[] = { 0x00, 0x80, 0xC3, 0x47, 0x40, 0x56 };
     frame_t      fr        = make_single_frame(canard_prio_exceptional,
-                                   canard_kind_v0_message,
-                                   1028,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   125,
-                                   0,
-                                   payload,
-                                   sizeof(payload));
+                                               canard_kind_v0_message,
+                                               1028,
+                                               CANARD_NODE_ID_ANONYMOUS,
+                                               125,
+                                               0,
+                                               payload,
+                                               sizeof(payload));
 
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(1, fx.capture.call_count);
@@ -797,13 +797,13 @@ static void test_golden_v0_single_frame_temperature(void)
     // Tail 0xC0 = SOT|EOT|toggle=0|TID=0. Payload = first 4 bytes.
     const byte_t payload[] = { 0xBE, 0x5C, 0x00, 0x44 };
     frame_t      fr        = make_single_frame(canard_prio_exceptional,
-                                   canard_kind_v0_message,
-                                   1029,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   125,
-                                   0,
-                                   payload,
-                                   sizeof(payload));
+                                               canard_kind_v0_message,
+                                               1029,
+                                               CANARD_NODE_ID_ANONYMOUS,
+                                               125,
+                                               0,
+                                               payload,
+                                               sizeof(payload));
 
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(1, fx.capture.call_count);
@@ -1132,15 +1132,15 @@ static void test_continuation_without_session(void)
 
     const byte_t data[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 };
     frame_t      fr     = make_cont_frame(canard_prio_nominal,
-                                 canard_kind_message_16b,
-                                 100,
-                                 CANARD_NODE_ID_ANONYMOUS,
-                                 42,
-                                 0,
-                                 false,
-                                 false,
-                                 data,
-                                 sizeof(data));
+                                          canard_kind_message_16b,
+                                          100,
+                                          CANARD_NODE_ID_ANONYMOUS,
+                                          42,
+                                          0,
+                                          false,
+                                          false,
+                                          data,
+                                          sizeof(data));
     // No session exists for src=42. Continuation cannot create a session, so it returns true (silent rejection).
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(0, fx.capture.call_count);
@@ -1184,15 +1184,15 @@ static void test_continuation_iface_mismatch(void)
     // Continuation from iface 1: should be rejected because slot iface_index is 0.
     const byte_t f1[] = { 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E };
     frame_t      fr1  = make_cont_frame(canard_prio_nominal,
-                                  canard_kind_message_13b,
-                                  2222,
-                                  CANARD_NODE_ID_ANONYMOUS,
-                                  42,
-                                  0,
-                                  false,
-                                  false,
-                                  f1,
-                                  sizeof(f1));
+                                        canard_kind_message_13b,
+                                        2222,
+                                        CANARD_NODE_ID_ANONYMOUS,
+                                        42,
+                                        0,
+                                        false,
+                                        false,
+                                        f1,
+                                        sizeof(f1));
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr1, 1)); // iface=1, mismatch.
     TEST_ASSERT_EQUAL_size_t(0, fx.capture.call_count);
 
@@ -1748,15 +1748,15 @@ static void test_cleanup_triggered_by_start(void)
     const canard_us_t ts_late = ts0 + (31 * MEGA) + 2;
     const byte_t      cont[]  = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
     frame_t           fr_c    = make_cont_frame(canard_prio_nominal,
-                                   canard_kind_message_13b,
-                                   2222,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   42,
-                                   1,
-                                   false,
-                                   false,
-                                   cont,
-                                   sizeof(cont));
+                                                canard_kind_message_13b,
+                                                2222,
+                                                CANARD_NODE_ID_ANONYMOUS,
+                                                42,
+                                                1,
+                                                false,
+                                                false,
+                                                cont,
+                                                sizeof(cont));
     TEST_ASSERT_TRUE(feed(&fx, ts_late, &fr_c, 0));
     // Both slots still exist because continuation does not trigger cleanup.
     TEST_ASSERT_EQUAL_size_t(2, fx.alloc_payload.allocated_fragments);
@@ -1951,7 +1951,7 @@ static void test_all_7_kinds(void)
         session_fixture_t fx;
         const bool        is_v1  = canard_kind_version(kinds[k]) == 1;
         const bool        is_svc = (kinds[k] == canard_kind_response) || (kinds[k] == canard_kind_request) ||
-                            (kinds[k] == canard_kind_v0_response) || (kinds[k] == canard_kind_v0_request);
+                                   (kinds[k] == canard_kind_v0_response) || (kinds[k] == canard_kind_v0_request);
         fixture_init(&fx, kinds[k], 42, 64, 2 * MEGA, is_v1 ? CRC_INITIAL : 0x1234);
 
         const byte_t dst = is_svc ? 123 : CANARD_NODE_ID_ANONYMOUS;
