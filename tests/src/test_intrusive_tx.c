@@ -99,11 +99,7 @@ static void free_frame_chain(canard_t* const self, tx_frame_t* head)
 }
 
 // Reconstructs the CAN-ID template from an enqueued transfer.
-static uint32_t can_id_from_transfer(const tx_transfer_t* const tr)
-{
-    // Clangd/Clang-Tidy bug: bitfield integer promotion rules are modeled incorrectly -- the cast is not redundant.
-    return ((uint32_t)tr->can_id_msb << 7U); // NOLINT(*-readability-casting,modernize-avoid-c-style-cast)
-}
+static uint32_t can_id_from_transfer(const tx_transfer_t* const tr) { return ((uint32_t)tr->can_id_msb << 7U); }
 
 // Returns the transfer-ID from the tail byte of the current frame on the given interface.
 static byte_t transfer_id_from_cursor(const tx_transfer_t* const tr, const uint_least8_t iface_index)

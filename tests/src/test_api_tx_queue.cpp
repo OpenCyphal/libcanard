@@ -1,7 +1,7 @@
 // This software is distributed under the terms of the MIT License.
 // Copyright (c) OpenCyphal Development Team.
 
-// NOLINTBEGIN(*-avoid-c-arrays,*-magic-numbers,*-vararg,*-use-auto,*-designated-initializers)
+// NOLINTBEGIN(*-avoid-c-arrays,*-magic-numbers,*-vararg)
 
 #include "helpers.h"
 #include <unity.h>
@@ -694,4 +694,4 @@ int main()
     return UNITY_END();
 }
 
-// NOLINTEND(*-avoid-c-arrays,*-magic-numbers,*-vararg,*-use-auto,*-designated-initializers)
+// NOLINTEND(*-avoid-c-arrays,*-magic-numbers,*-vararg)

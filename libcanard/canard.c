@@ -827,10 +827,8 @@ static void tx_eject_pending(canard_t* const self, const byte_t iface_index)
         // Try to eject one frame.
         const tx_frame_t* const frame      = tr->cursor[iface_index];
         tx_frame_t* const       frame_next = frame->next;
-        // Clangd/Clang-Tidy bug: bitfield integer promotion rules are modeled incorrectly -- the cast is not redundant.
-        // NOLINTNEXTLINE(*-readability-casting,modernize-avoid-c-style-cast)
-        const uint32_t can_id  = ((uint32_t)tr->can_id_msb << 7U) | self->node_id;
-        const bool     ejected = self->vtable->tx(
+        const uint32_t          can_id     = ((uint32_t)tr->can_id_msb << 7U) | self->node_id;
+        const bool              ejected    = self->vtable->tx(
           self, tr->user_context, tr->deadline, iface_index, tr->fd != 0U, can_id, tx_frame_view(frame));
         if (!ejected) {
             break;
@@ -1238,8 +1236,7 @@ static void rx_slot_destroy(const canard_subscription_t* const sub, rx_slot_t* c
 static void rx_slot_advance(rx_slot_t* const slot, const canard_bytes_t payload)
 {
     if (slot->total_size < slot->extent) {
-        const size_t copy_size = smaller(
-          payload.size, (size_t)(slot->extent - slot->total_size)); // NOLINT(*-casting,modernize-avoid-c-style-cast)
+        const size_t copy_size = smaller(payload.size, (size_t)(slot->extent - slot->total_size));
         (void)memcpy(&slot->payload[slot->total_size], payload.data, copy_size);
     }
     slot->total_size = (uint32_t)(slot->total_size + payload.size); // Before truncation.
@@ -1442,7 +1439,7 @@ static bool rx_session_solve_admission(const rx_session_t* const ses,
     if (!start) {
         const rx_slot_t* const slot = ses->slots[priority];
         return (slot != NULL) && (slot->transfer_id == transfer_id) && (slot->iface_index == iface_index) &&
-               (slot->expected_toggle == toggle);
+               (slot->expected_toggle == (byte_t)toggle);
     }
     // Duplicate start frames do not require special treatment because a duplicate frame can only follow the original
     // without any frames belonging to the same transfer in between (see the assumptions). If we get a duplicate start,
@@ -1523,7 +1520,7 @@ static void rx_session_update(canard_subscription_t* const sub,
                      rx_session_t,
                      index);
     if (ses == NULL) {
-        sub->owner->err.oom += frame->start;
+        sub->owner->err.oom += (uint64_t)frame->start;
         return;
     }
 

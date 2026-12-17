@@ -9,7 +9,6 @@ Checks: >-
   hicpp-*,
   llvm-*,
   misc-*,
-  modernize-*,
   performance-*,
   portability-*,
   readability-*,
@@ -36,10 +35,20 @@ Checks: >-
   -*-avoid-c-arrays,
   -*-nested-conditional-operator,
   -*DeprecatedOrUnsafeBufferHandling,
-  -*-implicit-bool-conversion,
+  -modernize-*,
+  -google-readability-casting,
+  -cppcoreguidelines-pro-type-cstyle-cast,
 CheckOptions:
+  # Keep casts that remain necessary on narrower size_t targets.
+  - key: readability-redundant-casting.IgnoreImplicitCasts
+    value: 'true'
   - key:   readability-function-cognitive-complexity.Threshold
     value: '99'
+  # C logical operators return int, but their 0/1 results are safe booleans.
+  - key: readability-implicit-bool-conversion.AllowLogicalOperatorConversion
+    value: 'true'
+  - key: readability-implicit-bool-conversion.UseUpperCaseLiteralSuffix
+    value: 'true'
 WarningsAsErrors: '*'
 HeaderFilterRegex: '.*'
 FormatStyle: file
