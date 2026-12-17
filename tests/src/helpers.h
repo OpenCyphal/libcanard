@@ -2,9 +2,8 @@
 // Copyright (c) Cyphal Development Team.
 
 // ReSharper disable CppRedundantInlineSpecifier
-// NOLINTBEGIN(*-unchecked-string-to-number-conversion,*-deprecated-headers,*-designated-initializers,*-loop-convert)
-// NOLINTBEGIN(*DeprecatedOrUnsafeBufferHandling,*err34-c,*-vararg,*-use-auto,*-use-nullptr,*-redundant-void-arg)
-// NOLINTBEGIN(*-cstyle-cast)
+// NOLINTBEGIN(*-unchecked-string-to-number-conversion,*-deprecated-headers)
+// NOLINTBEGIN(*DeprecatedOrUnsafeBufferHandling,*err34-c,*-vararg)
 #pragma once
 
 #include <canard.h> // Shall always be included first.
@@ -189,6 +188,5 @@ static inline void seed_prng(void)
 
 #undef TEST_CAST
 
-// NOLINTEND(*-cstyle-cast)
-// NOLINTEND(*DeprecatedOrUnsafeBufferHandling,*err34-c,*-vararg,*-use-auto,*-use-nullptr,*-redundant-void-arg)
-// NOLINTEND(*-unchecked-string-to-number-conversion,*-deprecated-headers,*-designated-initializers,*-loop-convert)
+// NOLINTEND(*DeprecatedOrUnsafeBufferHandling,*err34-c,*-vararg)
+// NOLINTEND(*-unchecked-string-to-number-conversion,*-deprecated-headers)

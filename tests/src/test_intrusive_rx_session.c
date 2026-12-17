@@ -730,7 +730,7 @@ static void test_golden_v1_crc_full_in_last(void)
     const byte_t f0[] = { 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA };
     byte_t       f1[2];
     f1[0] = (byte_t)(golden_crc >> 8U);  // MSB
-    f1[1] = (byte_t)(golden_crc & 0xFF); // LSB  // NOLINT(hicpp-signed-bitwise)
+    f1[1] = (byte_t)(golden_crc & 0xFF); // LSB  // NOLINT(*-signed-bitwise)
 
     const canard_us_t ts = 1 * MEGA;
 
@@ -766,13 +766,13 @@ static void test_golden_v0_single_frame_pressure(void)
     // Tail 0xC0 = SOT|EOT|toggle=0|TID=0. Payload = first 6 bytes.
     const byte_t payload[] = { 0x00, 0x80, 0xC3, 0x47, 0x40, 0x56 };
     frame_t      fr        = make_single_frame(canard_prio_exceptional,
-                                   canard_kind_v0_message,
-                                   1028,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   125,
-                                   0,
-                                   payload,
-                                   sizeof(payload));
+                                               canard_kind_v0_message,
+                                               1028,
+                                               CANARD_NODE_ID_ANONYMOUS,
+                                               125,
+                                               0,
+                                               payload,
+                                               sizeof(payload));
 
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(1, fx.capture.call_count);
@@ -797,13 +797,13 @@ static void test_golden_v0_single_frame_temperature(void)
     // Tail 0xC0 = SOT|EOT|toggle=0|TID=0. Payload = first 4 bytes.
     const byte_t payload[] = { 0xBE, 0x5C, 0x00, 0x44 };
     frame_t      fr        = make_single_frame(canard_prio_exceptional,
-                                   canard_kind_v0_message,
-                                   1029,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   125,
-                                   0,
-                                   payload,
-                                   sizeof(payload));
+                                               canard_kind_v0_message,
+                                               1029,
+                                               CANARD_NODE_ID_ANONYMOUS,
+                                               125,
+                                               0,
+                                               payload,
+                                               sizeof(payload));
 
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(1, fx.capture.call_count);
@@ -987,8 +987,8 @@ static void test_golden_v0_synthetic_multi_frame(void)
 
     // In v0, the CRC is prepended (LE) to the payload. Compute it.
     const uint16_t crc    = crc_add(crc_seed, 8, user_data);
-    const byte_t   crc_lo = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
-    const byte_t   crc_hi = (byte_t)(crc >> 8);   // NOLINT(hicpp-signed-bitwise)
+    const byte_t   crc_lo = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
+    const byte_t   crc_hi = (byte_t)(crc >> 8);   // NOLINT(*-signed-bitwise)
 
     // The transmitted multi-frame data = [crc_lo, crc_hi, 0x11, 0x22, ...0x88]
     // Split into two 7-byte classic CAN frames:
@@ -1035,8 +1035,8 @@ static void test_golden_v0_bad_crc(void)
 
     const byte_t   user_data[8] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
     const uint16_t crc          = crc_add(crc_seed, 8, user_data);
-    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
-    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(hicpp-signed-bitwise)
+    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
+    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(*-signed-bitwise)
 
     // Corrupt the CRC: flip a bit in the low byte.
     byte_t f0[7];
@@ -1132,15 +1132,15 @@ static void test_continuation_without_session(void)
 
     const byte_t data[] = { 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07 };
     frame_t      fr     = make_cont_frame(canard_prio_nominal,
-                                 canard_kind_message_16b,
-                                 100,
-                                 CANARD_NODE_ID_ANONYMOUS,
-                                 42,
-                                 0,
-                                 false,
-                                 false,
-                                 data,
-                                 sizeof(data));
+                                          canard_kind_message_16b,
+                                          100,
+                                          CANARD_NODE_ID_ANONYMOUS,
+                                          42,
+                                          0,
+                                          false,
+                                          false,
+                                          data,
+                                          sizeof(data));
     // No session exists for src=42. Continuation cannot create a session, so it returns true (silent rejection).
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr, 0));
     TEST_ASSERT_EQUAL_size_t(0, fx.capture.call_count);
@@ -1184,15 +1184,15 @@ static void test_continuation_iface_mismatch(void)
     // Continuation from iface 1: should be rejected because slot iface_index is 0.
     const byte_t f1[] = { 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E };
     frame_t      fr1  = make_cont_frame(canard_prio_nominal,
-                                  canard_kind_message_13b,
-                                  2222,
-                                  CANARD_NODE_ID_ANONYMOUS,
-                                  42,
-                                  0,
-                                  false,
-                                  false,
-                                  f1,
-                                  sizeof(f1));
+                                        canard_kind_message_13b,
+                                        2222,
+                                        CANARD_NODE_ID_ANONYMOUS,
+                                        42,
+                                        0,
+                                        false,
+                                        false,
+                                        f1,
+                                        sizeof(f1));
     TEST_ASSERT_TRUE(feed(&fx, 1 * MEGA, &fr1, 1)); // iface=1, mismatch.
     TEST_ASSERT_EQUAL_size_t(0, fx.capture.call_count);
 
@@ -1310,7 +1310,7 @@ static void test_preemption_independent_slots(void)
     const uint16_t crc_hi         = crc_add(CRC_INITIAL, 7, crc_hi_data);
     byte_t         f_hi_end[2];
     f_hi_end[0]       = (byte_t)(crc_hi >> 8U);
-    f_hi_end[1]       = (byte_t)(crc_hi & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_hi_end[1]       = (byte_t)(crc_hi & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_hi_end = make_cont_frame(canard_prio_immediate,
                                         canard_kind_message_13b,
                                         2222,
@@ -1331,7 +1331,7 @@ static void test_preemption_independent_slots(void)
     const uint16_t crc_lo         = crc_add(CRC_INITIAL, 7, crc_lo_data);
     byte_t         f_lo_end[2];
     f_lo_end[0]       = (byte_t)(crc_lo >> 8U);
-    f_lo_end[1]       = (byte_t)(crc_lo & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_lo_end[1]       = (byte_t)(crc_lo & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_lo_end = make_cont_frame(canard_prio_slow,
                                         canard_kind_message_13b,
                                         2222,
@@ -1381,7 +1381,7 @@ static void test_preemption_iface_affinity_divergence(void)
     const uint16_t crc = crc_add(CRC_INITIAL, sizeof(f_start), f_start);
     byte_t         f_end[2];
     f_end[0]       = (byte_t)(crc >> 8U);
-    f_end[1]       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_end[1]       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_end = make_cont_frame(canard_prio_nominal,
                                      canard_kind_message_13b,
                                      2222,
@@ -1428,7 +1428,7 @@ static void test_preemption_same_priority_replaces(void)
     const uint16_t crc = crc_add(CRC_INITIAL, 7, data);
     byte_t         f_end[2];
     f_end[0]       = (byte_t)(crc >> 8U);
-    f_end[1]       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_end[1]       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_end = make_cont_frame(canard_prio_nominal,
                                      canard_kind_message_13b,
                                      2222,
@@ -1471,7 +1471,7 @@ static void test_all_8_priorities(void)
         const uint16_t crc = crc_add(CRC_INITIAL, 7, data);
         byte_t         f_end[2];
         f_end[0] = (byte_t)(crc >> 8U);
-        f_end[1] = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
+        f_end[1] = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
         // Toggle: after start at toggle=1 (v1), next is 0.
         frame_t fr_end = make_cont_frame((canard_prio_t)prio,
                                          canard_kind_message_13b,
@@ -1605,7 +1605,7 @@ static void test_multi_frame_allocate_then_free(void)
     const uint16_t crc = crc_add(CRC_INITIAL, 7, data);
     byte_t         f_end[2];
     f_end[0]    = (byte_t)(crc >> 8U);
-    f_end[1]    = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_end[1]    = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr1 = make_cont_frame(canard_prio_nominal,
                                   canard_kind_message_13b,
                                   2222,
@@ -1748,15 +1748,15 @@ static void test_cleanup_triggered_by_start(void)
     const canard_us_t ts_late = ts0 + (31 * MEGA) + 2;
     const byte_t      cont[]  = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 };
     frame_t           fr_c    = make_cont_frame(canard_prio_nominal,
-                                   canard_kind_message_13b,
-                                   2222,
-                                   CANARD_NODE_ID_ANONYMOUS,
-                                   42,
-                                   1,
-                                   false,
-                                   false,
-                                   cont,
-                                   sizeof(cont));
+                                                canard_kind_message_13b,
+                                                2222,
+                                                CANARD_NODE_ID_ANONYMOUS,
+                                                42,
+                                                1,
+                                                false,
+                                                false,
+                                                cont,
+                                                sizeof(cont));
     TEST_ASSERT_TRUE(feed(&fx, ts_late, &fr_c, 0));
     // Both slots still exist because continuation does not trigger cleanup.
     TEST_ASSERT_EQUAL_size_t(2, fx.alloc_payload.allocated_fragments);
@@ -1784,7 +1784,7 @@ static void test_extent_zero_multiframe(void)
     const uint16_t crc = crc_add(CRC_INITIAL, 7, data);
     byte_t         f_end[2];
     f_end[0]    = (byte_t)(crc >> 8U);
-    f_end[1]    = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_end[1]    = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr1 = make_cont_frame(canard_prio_nominal,
                                   canard_kind_message_13b,
                                   2222,
@@ -1951,7 +1951,7 @@ static void test_all_7_kinds(void)
         session_fixture_t fx;
         const bool        is_v1  = canard_kind_version(kinds[k]) == 1;
         const bool        is_svc = (kinds[k] == canard_kind_response) || (kinds[k] == canard_kind_request) ||
-                            (kinds[k] == canard_kind_v0_response) || (kinds[k] == canard_kind_v0_request);
+                                   (kinds[k] == canard_kind_v0_response) || (kinds[k] == canard_kind_v0_request);
         fixture_init(&fx, kinds[k], 42, 64, 2 * MEGA, is_v1 ? CRC_INITIAL : 0x1234);
 
         const byte_t dst = is_svc ? 123 : CANARD_NODE_ID_ANONYMOUS;
@@ -2019,7 +2019,7 @@ static void test_interleaved_multiframe_two_sources(void)
     const uint16_t crc10 = crc_add(crc_add(CRC_INITIAL, 7, d10), 7, d10b);
     byte_t         f10_end[2];
     f10_end[0]       = (byte_t)(crc10 >> 8U);
-    f10_end[1]       = (byte_t)(crc10 & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f10_end[1]       = (byte_t)(crc10 & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr10_end = make_cont_frame(canard_prio_nominal,
                                        canard_kind_message_13b,
                                        2222,
@@ -2040,7 +2040,7 @@ static void test_interleaved_multiframe_two_sources(void)
     const uint16_t crc20 = crc_add(crc_add(CRC_INITIAL, 7, d20), 7, d20b);
     byte_t         f20_end[2];
     f20_end[0]       = (byte_t)(crc20 >> 8U);
-    f20_end[1]       = (byte_t)(crc20 & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f20_end[1]       = (byte_t)(crc20 & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr20_end = make_cont_frame(canard_prio_nominal,
                                        canard_kind_message_13b,
                                        2222,
@@ -2091,7 +2091,7 @@ static void test_preemption_during_multiframe(void)
     const uint16_t crc_hi = crc_add(CRC_INITIAL, 7, hi_data);
     byte_t         f_hi_end[2];
     f_hi_end[0]       = (byte_t)(crc_hi >> 8U);
-    f_hi_end[1]       = (byte_t)(crc_hi & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_hi_end[1]       = (byte_t)(crc_hi & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_hi_end = make_cont_frame(canard_prio_high,
                                         canard_kind_message_13b,
                                         2222,
@@ -2111,7 +2111,7 @@ static void test_preemption_during_multiframe(void)
     const uint16_t crc_nom = crc_add(CRC_INITIAL, 7, data);
     byte_t         f_nom_end[2];
     f_nom_end[0]       = (byte_t)(crc_nom >> 8U);
-    f_nom_end[1]       = (byte_t)(crc_nom & 0xFF); // NOLINT(hicpp-signed-bitwise)
+    f_nom_end[1]       = (byte_t)(crc_nom & 0xFF); // NOLINT(*-signed-bitwise)
     frame_t fr_nom_end = make_cont_frame(canard_prio_nominal,
                                          canard_kind_message_13b,
                                          2222,
@@ -2290,8 +2290,8 @@ static void test_v0_multiframe_crc_validation(void)
 
     const byte_t   user_data[8] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xCA, 0xFE, 0xBA, 0xBE };
     const uint16_t crc          = crc_add(crc_seed, 8, user_data);
-    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
-    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(hicpp-signed-bitwise)
+    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
+    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(*-signed-bitwise)
 
     // v0 multiframe: data = [crc_lo, crc_hi, user_data...]
     byte_t f0[7];
@@ -2508,8 +2508,8 @@ static void test_v0_extent_change_during_multiframe(void)
 
     const byte_t   user_data[8] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
     const uint16_t crc          = crc_add(crc_seed, 8, user_data);
-    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
-    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(hicpp-signed-bitwise)
+    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
+    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(*-signed-bitwise)
 
     byte_t f0[7];
     f0[0]              = crc_lo;
@@ -2555,8 +2555,8 @@ static void test_v0_extent_zero_multiframe(void)
     // Same golden vector as test_golden_v0_synthetic_multi_frame: 8-byte user payload.
     const byte_t   user_data[8] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 };
     const uint16_t crc          = crc_add(crc_seed, 8, user_data);
-    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(hicpp-signed-bitwise)
-    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(hicpp-signed-bitwise)
+    const byte_t   crc_lo       = (byte_t)(crc & 0xFF); // NOLINT(*-signed-bitwise)
+    const byte_t   crc_hi       = (byte_t)(crc >> 8);   // NOLINT(*-signed-bitwise)
 
     byte_t f0[7];
     f0[0]              = crc_lo;

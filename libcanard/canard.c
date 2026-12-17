@@ -127,13 +127,13 @@ static uint64_t splitmix64(uint64_t* const state)
 }
 
 // Obtains a decent-quality pseudo-random number in [0, bound). Returns 0 if bound<=1
-static uint64_t random(canard_t* const self, const uint64_t bound)
+static uint64_t random_(canard_t* const self, const uint64_t bound)
 {
     return (bound > 0) ? (splitmix64(&self->prng_state) % bound) : 0;
 }
 
 // Returns true with a probability of approximately 1/p_reciprocal. If p_reciprocal<=1, result is always true.
-static bool chance(canard_t* const self, const uint64_t p_reciprocal) { return random(self, p_reciprocal) == 0; }
+static bool chance(canard_t* const self, const uint64_t p_reciprocal) { return random_(self, p_reciprocal) == 0; }
 
 // Least significant bit at limb #0, bit #0.
 static void bitmap_set(uint64_t* const b, const size_t i) { b[i / 64U] |= (UINT64_C(1) << (i % 64U)); }
@@ -343,7 +343,7 @@ typedef struct tx_frame_t
 {
     struct tx_frame_t* next;
     size_t             refcount : (sizeof(size_t) * CHAR_BIT) - DLC_BITS; // 268+ million ought to be enough for anybody
-    size_t             dlc : DLC_BITS; // use canard_len_to_dlc[] and canard_dlc_to_len[]
+    size_t             dlc      : DLC_BITS; // use canard_len_to_dlc[] and canard_dlc_to_len[]
     byte_t             data[];
 } tx_frame_t;
 static_assert((sizeof(void*) > 4) || ((sizeof(tx_frame_t) + CANARD_MTU_CAN_CLASSIC) <= 24),
@@ -380,8 +380,8 @@ void canard_refcount_inc(const canard_bytes_t obj)
 {
     if (obj.data != NULL) {
         tx_frame_t* const frame = tx_frame_from_view(obj);
-        CANARD_ASSERT(frame->refcount > 0U);
-        ++frame->refcount; // TODO: if C11 is enabled, use stdatomic here
+        CANARD_ASSERT(frame->refcount > 0U); // NOLINT(*-security.ArrayBound)
+        ++frame->refcount;                   // TODO: if C11 is enabled, use stdatomic here
     }
 }
 
@@ -416,7 +416,7 @@ typedef struct tx_transfer_t
     void*       user_context;
     canard_us_t deadline;
     uint64_t    seqno;
-    uint32_t    can_id_msb : CAN_ID_MSb_BITS;
+    uint32_t    can_id_msb  : CAN_ID_MSb_BITS;
     uint32_t    fd          : 1;
     uint32_t    multi_frame : 1;
 
@@ -827,9 +827,8 @@ static void tx_eject_pending(canard_t* const self, const byte_t iface_index)
         // Try to eject one frame.
         const tx_frame_t* const frame      = tr->cursor[iface_index];
         tx_frame_t* const       frame_next = frame->next;
-        // Clangd/Clang-Tidy bug: bitfield integer promotion rules are modeled incorrectly -- the cast is not redundant.
-        const uint32_t can_id  = ((uint32_t)tr->can_id_msb << 7U) | self->node_id; // NOLINT(*-readability-casting)
-        const bool     ejected = self->vtable->tx(
+        const uint32_t          can_id     = ((uint32_t)tr->can_id_msb << 7U) | self->node_id;
+        const bool              ejected    = self->vtable->tx(
           self, tr->user_context, tr->deadline, iface_index, tr->fd != 0U, can_id, tx_frame_view(frame));
         if (!ejected) {
             break;
@@ -948,9 +947,9 @@ static bool tx_1v0_service(canard_t* const            self,
     bool ok = (self != NULL) && (priority < CANARD_PRIO_COUNT) && bytes_chain_valid(payload) &&
               (service_id <= CANARD_SERVICE_ID_MAX) && (destination_node_id <= CANARD_NODE_ID_MAX);
     if (ok) {
-        const uint32_t can_id = (((uint32_t)priority) << PRIO_SHIFT) | (UINT32_C(1) << 25U) |
-                                (request_not_response ? (UINT32_C(1) << 24U) : 0U) | (((uint32_t)service_id) << 14U) |
-                                (((uint32_t)destination_node_id) << 7U);
+        const uint32_t can_id   = (((uint32_t)priority) << PRIO_SHIFT) | (UINT32_C(1) << 25U) |
+                                  (request_not_response ? (UINT32_C(1) << 24U) : 0U) | (((uint32_t)service_id) << 14U) |
+                                  (((uint32_t)destination_node_id) << 7U);
         tx_transfer_t* const tr = tx_transfer_new(self, deadline, can_id, self->tx.fd, user_context);
         ok = (tr != NULL) && tx_push(self, tr, false, CANARD_IFACE_BITMAP_ALL, transfer_id, payload, CRC_INITIAL);
     }
@@ -1019,10 +1018,10 @@ static bool tx_v0_service(canard_t* const            self,
     bool ok = (self != NULL) && (priority < CANARD_PRIO_COUNT) && bytes_chain_valid(payload) && (self->node_id != 0U) &&
               (destination_node_id > 0U) && (destination_node_id <= CANARD_NODE_ID_MAX);
     if (ok) {
-        const uint32_t can_id = (((uint32_t)priority) << PRIO_SHIFT) | (((uint32_t)data_type_id) << 16U) |
-                                (request_not_response ? (UINT32_C(1) << 15U) : 0U) |
-                                (((uint32_t)destination_node_id) << 8U) | (UINT32_C(1) << 7U);
-        tx_transfer_t* const tr = tx_transfer_new(self, deadline, can_id, false, user_context);
+        const uint32_t       can_id = (((uint32_t)priority) << PRIO_SHIFT) | (((uint32_t)data_type_id) << 16U) |
+                                      (request_not_response ? (UINT32_C(1) << 15U) : 0U) |
+                                      (((uint32_t)destination_node_id) << 8U) | (UINT32_C(1) << 7U);
+        tx_transfer_t* const tr     = tx_transfer_new(self, deadline, can_id, false, user_context);
         ok = (tr != NULL) && tx_push(self, tr, true, CANARD_IFACE_BITMAP_ALL, transfer_id, payload, crc_seed);
     }
     return ok;
@@ -1201,8 +1200,8 @@ typedef struct
     size_t      extent;     // Captured from sub->extent at slot creation; for v0, includes CRC_BYTES.
     uint32_t    total_size; // The raw payload size seen before the implicit truncation and CRC removal.
     uint16_t    crc;
-    byte_t      transfer_id : CANARD_TRANSFER_ID_BITS;
-    byte_t      iface_index : IFACE_INDEX_BITS;
+    byte_t      transfer_id     : CANARD_TRANSFER_ID_BITS;
+    byte_t      iface_index     : IFACE_INDEX_BITS;
     byte_t      expected_toggle : 1;
     byte_t      payload[]; // Extent-sized.
 } rx_slot_t;
@@ -1237,7 +1236,7 @@ static void rx_slot_destroy(const canard_subscription_t* const sub, rx_slot_t* c
 static void rx_slot_advance(rx_slot_t* const slot, const canard_bytes_t payload)
 {
     if (slot->total_size < slot->extent) {
-        const size_t copy_size = smaller(payload.size, (size_t)(slot->extent - slot->total_size)); // NOLINT(*-casting)
+        const size_t copy_size = smaller(payload.size, (size_t)(slot->extent - slot->total_size));
         (void)memcpy(&slot->payload[slot->total_size], payload.data, copy_size);
     }
     slot->total_size = (uint32_t)(slot->total_size + payload.size); // Before truncation.
@@ -1440,7 +1439,7 @@ static bool rx_session_solve_admission(const rx_session_t* const ses,
     if (!start) {
         const rx_slot_t* const slot = ses->slots[priority];
         return (slot != NULL) && (slot->transfer_id == transfer_id) && (slot->iface_index == iface_index) &&
-               (slot->expected_toggle == toggle);
+               (slot->expected_toggle == (byte_t)toggle);
     }
     // Duplicate start frames do not require special treatment because a duplicate frame can only follow the original
     // without any frames belonging to the same transfer in between (see the assumptions). If we get a duplicate start,
@@ -1479,8 +1478,8 @@ static bool rx_session_solve_admission(const rx_session_t* const ses,
     // We inherit the CAN PHY design limitation here by accepting the risk of spurious duplication, recognizing that
     // it is very low, as it requires both unlikely events to occur simultaneously: CAN ACK glitch and a high-priority
     // preemption exactly between the original transmission and its duplicate.
-    const bool fresh = (transfer_id != ses->last_admitted_transfer_id) || // always accept if transfer-ID is different
-                       (priority != ses->last_admitted_priority);         // or we switched the priority level
+    const bool fresh  = (transfer_id != ses->last_admitted_transfer_id) || // always accept if transfer-ID is different
+                        (priority != ses->last_admitted_priority);         // or we switched the priority level
     const bool affine = ses->iface_index == iface_index;
     const bool stale  = (ts - ses->owner->transfer_id_timeout) > ses->last_admission_ts;
     return (fresh && affine) || (affine && stale) || (stale && fresh);
@@ -1521,7 +1520,7 @@ static void rx_session_update(canard_subscription_t* const sub,
                      rx_session_t,
                      index);
     if (ses == NULL) {
-        sub->owner->err.oom += frame->start;
+        sub->owner->err.oom += (uint64_t)frame->start;
         return;
     }
 
@@ -1930,7 +1929,7 @@ static void node_id_occupancy_update(canard_t* const self, const byte_t src)
     if (self->node_id == src) {
         // Uniformly pick a cleared bit from the bitmap. It will become our new node-ID.
         size_t id = 0;
-        size_t z  = (size_t)random(self, zc);
+        size_t z  = (size_t)random_(self, zc);
         CANARD_ASSERT(z < zc);
         while (z > 0) {
             if (!bitmap_test(self->node_id_occupancy_bitmap, id++)) {
@@ -1971,8 +1970,8 @@ bool canard_new(canard_t* const              self,
 {
     const bool filter_ok = (filter_count == 0) || //
                            ((vtable != NULL) && (vtable->filter != NULL) && mem_valid(memory.rx_filters));
-    const bool iface_ok = (iface_bitmap & CANARD_IFACE_BITMAP_ALL) == iface_bitmap; // 0 => listen-only
-    const bool ok       = (self != NULL) && (vtable != NULL) && (vtable->now != NULL) && (vtable->tx != NULL) &&
+    const bool iface_ok  = (iface_bitmap & CANARD_IFACE_BITMAP_ALL) == iface_bitmap; // 0 => listen-only
+    const bool ok = (self != NULL) && (vtable != NULL) && (vtable->now != NULL) && (vtable->tx != NULL) &&
                     mem_valid(memory.tx_transfer) && mem_valid(memory.tx_frame) && mem_valid(memory.rx_session) &&
                     mem_valid(memory.rx_payload) && filter_ok && iface_ok;
     if (ok) {
@@ -1985,7 +1984,7 @@ bool canard_new(canard_t* const              self,
         self->mem               = memory;
         self->prng_state        = prng_seed ^ (uintptr_t)self;
         self->vtable            = vtable;
-        self->node_id           = (byte_t)(random(self, CANARD_NODE_ID_MAX) + 1U); // [1, 127]
+        self->node_id           = (byte_t)(random_(self, CANARD_NODE_ID_MAX) + 1U); // [1, 127]
         node_id_occupancy_reset(self);
     }
     return ok;

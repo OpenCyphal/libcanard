@@ -520,19 +520,19 @@ static void test_random_bound_zero(void)
     canard_t self              = { 0 };
     self.prng_state            = 12345;
     const uint64_t prng_before = self.prng_state;
-    TEST_ASSERT_EQUAL_UINT64(0, random(&self, 0));
+    TEST_ASSERT_EQUAL_UINT64(0, random_(&self, 0));
     // prng_state must be unchanged because splitmix64 is NOT called when bound==0.
     TEST_ASSERT_EQUAL_UINT64(prng_before, self.prng_state);
 }
 
 static void test_random_bound_one(void)
 {
-    // random(self, 1) must always return 0 since splitmix64(...) % 1 == 0.
+    // random_(self, 1) must always return 0 since splitmix64(...) % 1 == 0.
     const uint64_t seeds[] = { 0, 1, 42, UINT64_MAX, 0xDEADBEEFULL };
     for (size_t i = 0; i < sizeof(seeds) / sizeof(seeds[0]); i++) {
         canard_t self   = { 0 };
         self.prng_state = seeds[i];
-        TEST_ASSERT_EQUAL_UINT64(0, random(&self, 1));
+        TEST_ASSERT_EQUAL_UINT64(0, random_(&self, 1));
     }
 }
 
@@ -547,7 +547,7 @@ static void test_random_range_exhaustive(void)
         canard_t self   = { 0 };
         self.prng_state = 0;
         for (int i = 0; i < 2000; i++) {
-            const uint64_t r = random(&self, bound);
+            const uint64_t r = random_(&self, bound);
             TEST_ASSERT_TRUE(r < bound);
             seen[r] = true;
         }
@@ -562,13 +562,13 @@ static void test_random_range_exhaustive(void)
 
 static void test_chance_deterministic_edges(void)
 {
-    // chance(self, 0): random(self, 0) returns 0, so 0==0 is true.
+    // chance(self, 0): random_(self, 0) returns 0, so 0==0 is true.
     for (int i = 0; i < 10; i++) {
         canard_t self   = { 0 };
         self.prng_state = (uint64_t)i;
         TEST_ASSERT_TRUE(chance(&self, 0));
     }
-    // chance(self, 1): random(self, 1) returns 0, so 0==0 is true.
+    // chance(self, 1): random_(self, 1) returns 0, so 0==0 is true.
     for (int i = 0; i < 10; i++) {
         canard_t self   = { 0 };
         self.prng_state = (uint64_t)i;
