@@ -755,12 +755,8 @@ static bool tx_push(canard_t* const            self,
     CANARD_ASSERT(iface_bitmap != 0);
 
     const byte_t effective = iface_bitmap & (byte_t)self->iface_bitmap;
-    union
-    {
-        uint32_t value;
-        uint32_t bits : CANARD_IFACE_COUNT;
-    } effective_bits = { .value = effective };
-    tr->iface_bitmap = effective_bits.bits;
+    tr->iface_bitmap       = (uint32_t)(effective & CANARD_IFACE_BITMAP_ALL);
+    CANARD_ASSERT(tr->iface_bitmap == effective);
     if (effective == 0) {
         mem_free(self->mem.tx_transfer, sizeof(tx_transfer_t), tr);
         return false;
