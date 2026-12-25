@@ -416,9 +416,10 @@ typedef struct tx_transfer_t
     void*       user_context;
     canard_us_t deadline;
     uint64_t    seqno;
-    uint32_t    can_id_msb  : CAN_ID_MSb_BITS;
-    uint32_t    fd          : 1;
-    uint32_t    multi_frame : 1;
+    uint32_t    can_id_msb   : CAN_ID_MSb_BITS;
+    uint32_t    fd           : 1;
+    uint32_t    multi_frame  : 1;
+    uint32_t    iface_bitmap : CANARD_IFACE_COUNT;
 
     // Mutable fields that change as the transfer is making progress.
     uint32_t    first_frame_departed : 1;
@@ -449,6 +450,7 @@ static tx_transfer_t* tx_transfer_new(canard_t* const   self,
     tr->can_id_msb           = (can_id_template >> (29U - CAN_ID_MSb_BITS)) & ((1U << CAN_ID_MSb_BITS) - 1U);
     tr->fd                   = fd ? 1U : 0U;
     tr->multi_frame          = 0U;
+    tr->iface_bitmap         = 0U;
     tr->first_frame_departed = 0U;
     FOREACH_IFACE (i) {
         tr->cursor[i] = NULL;
@@ -690,6 +692,14 @@ static tx_frame_t* tx_spool_v0(canard_t* const            self,
 // The heuristics are subject to review and improvement.
 static tx_transfer_t* tx_sacrifice(const canard_t* const self)
 {
+    for (tx_transfer_t* tr = LIST_HEAD(self->tx.agewise, tx_transfer_t, list_agewise); tr != NULL;
+         tr                = LIST_NEXT(tr, tx_transfer_t, list_agewise)) {
+        FOREACH_IFACE (i) {
+            if (((tr->iface_bitmap & (1U << i)) != 0U) && (tr->cursor[i] == NULL)) {
+                return tr;
+            }
+        }
+    }
     return LIST_HEAD(self->tx.agewise, tx_transfer_t, list_agewise);
 }
 
@@ -745,6 +755,8 @@ static bool tx_push(canard_t* const            self,
     CANARD_ASSERT(iface_bitmap != 0);
 
     const byte_t effective = iface_bitmap & (byte_t)self->iface_bitmap;
+    tr->iface_bitmap       = (uint32_t)(effective & CANARD_IFACE_BITMAP_ALL);
+    CANARD_ASSERT(tr->iface_bitmap == effective);
     if (effective == 0) {
         mem_free(self->mem.tx_transfer, sizeof(tx_transfer_t), tr);
         return false;

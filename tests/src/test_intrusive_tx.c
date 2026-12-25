@@ -1505,6 +1505,71 @@ static void test_tx_sacrifice_oldest_first(void)
     TEST_ASSERT_EQUAL_size_t(0U, alloc.allocated_fragments);
 }
 
+static void complete_iface(canard_t* const self, tx_transfer_t* const tr, const size_t iface_index)
+{
+    tx_frame_t* frame = tr->cursor[iface_index];
+    while (frame != NULL) {
+        tx_frame_t* const next = frame->next;
+        canard_refcount_dec(self, tx_frame_view(frame));
+        frame = next;
+    }
+    tr->cursor[iface_index] = NULL;
+    TEST_ASSERT_TRUE(cavl2_remove_if(&self->tx.pending[iface_index], &tr->index_pending[iface_index]));
+}
+
+static void test_tx_sacrifice_completed_requested_iface_first(void)
+{
+    canard_t                 self;
+    test_context_t           ctx;
+    instrumented_allocator_t alloc;
+    init_canard(&self, &ctx, &alloc, 4U);
+
+    const byte_t               data[]  = { 0xAAU };
+    const canard_bytes_chain_t payload = { .bytes = { .size = sizeof(data), .data = data }, .next = NULL };
+    tx_transfer_t* const       oldest =
+      tx_transfer_new(&self, 1000, ((uint32_t)canard_prio_nominal) << PRIO_SHIFT, false, NULL);
+    TEST_ASSERT_NOT_NULL(oldest);
+    TEST_ASSERT_TRUE(tx_push(&self, oldest, false, CANARD_IFACE_BITMAP_ALL, 10U, payload, CRC_INITIAL));
+    tx_transfer_t* const completed =
+      tx_transfer_new(&self, 2000, ((uint32_t)canard_prio_nominal) << PRIO_SHIFT, false, NULL);
+    TEST_ASSERT_NOT_NULL(completed);
+    TEST_ASSERT_TRUE(tx_push(&self, completed, false, CANARD_IFACE_BITMAP_ALL, 11U, payload, CRC_INITIAL));
+
+    complete_iface(&self, completed, 0U);
+    TEST_ASSERT_EQUAL_PTR(completed, tx_sacrifice(&self));
+    tx_retire(&self, completed);
+    TEST_ASSERT_EQUAL_PTR(oldest, tx_sacrifice(&self));
+
+    free_all_transfers(&self);
+    TEST_ASSERT_EQUAL_size_t(0U, alloc.allocated_fragments);
+}
+
+static void test_tx_sacrifice_ignores_unrequested_ifaces(void)
+{
+    canard_t                 self;
+    test_context_t           ctx;
+    instrumented_allocator_t alloc;
+    init_canard(&self, &ctx, &alloc, 4U);
+
+    const byte_t               data[]  = { 0xAAU };
+    const canard_bytes_chain_t payload = { .bytes = { .size = sizeof(data), .data = data }, .next = NULL };
+    tx_transfer_t* const       oldest =
+      tx_transfer_new(&self, 1000, ((uint32_t)canard_prio_nominal) << PRIO_SHIFT, false, NULL);
+    TEST_ASSERT_NOT_NULL(oldest);
+    TEST_ASSERT_TRUE(tx_push(&self, oldest, false, 1U, 10U, payload, CRC_INITIAL));
+    TEST_ASSERT_NULL(oldest->cursor[1]);
+    tx_transfer_t* const completed =
+      tx_transfer_new(&self, 2000, ((uint32_t)canard_prio_nominal) << PRIO_SHIFT, false, NULL);
+    TEST_ASSERT_NOT_NULL(completed);
+    TEST_ASSERT_TRUE(tx_push(&self, completed, false, CANARD_IFACE_BITMAP_ALL, 11U, payload, CRC_INITIAL));
+
+    complete_iface(&self, completed, 0U);
+    TEST_ASSERT_EQUAL_PTR(completed, tx_sacrifice(&self));
+
+    free_all_transfers(&self);
+    TEST_ASSERT_EQUAL_size_t(0U, alloc.allocated_fragments);
+}
+
 // Sacrificing a multiframe transfer frees all of its frames.
 static void test_tx_sacrifice_multiframe_all_frames(void)
 {
@@ -1910,6 +1975,8 @@ int main(void)
 
     // tx_push/sacrifice/expire tests.
     RUN_TEST(test_tx_sacrifice_oldest_first);
+    RUN_TEST(test_tx_sacrifice_completed_requested_iface_first);
+    RUN_TEST(test_tx_sacrifice_ignores_unrequested_ifaces);
     RUN_TEST(test_tx_sacrifice_multiframe_all_frames);
     RUN_TEST(test_tx_ensure_queue_sacrifice_null);
     RUN_TEST(test_tx_expire_boundary);

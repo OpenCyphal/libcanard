@@ -20,6 +20,7 @@ struct tx_record_t
     canard_us_t   deadline;
     uint_least8_t iface_index;
     bool          fd;
+    bool          accepted;
     uint32_t      can_id;
     uint_least8_t tail;
     size_t        data_size;
@@ -28,10 +29,12 @@ struct tx_record_t
 
 struct tx_capture_t
 {
-    canard_us_t                  now;
-    bool                         accept_tx;
-    size_t                       count;
-    std::array<tx_record_t, 128> records;
+    canard_us_t                            now;
+    bool                                   accept_tx;
+    std::array<size_t, CANARD_IFACE_COUNT> accept_budget;
+    size_t                                 accepted;
+    size_t                                 count;
+    std::array<tx_record_t, 128>           records;
 };
 
 static tx_capture_t* capture_from(const canard_t* const self) { return static_cast<tx_capture_t*>(self->user_context); }
@@ -62,8 +65,16 @@ static bool capture_tx(canard_t* const self,
             std::memcpy(rec.data, bytes, can_data.size);
         }
     }
+    const bool accepted = cap->accept_tx && (cap->accept_budget[iface_index] > 0U);
+    if (cap->count < cap->records.size()) {
+        cap->records[cap->count].accepted = accepted;
+    }
     cap->count++;
-    return cap->accept_tx;
+    if (accepted) {
+        cap->accept_budget[iface_index]--;
+        cap->accepted++;
+    }
+    return accepted;
 }
 
 static const canard_vtable_t capture_vtable = { .now = capture_now, .tx = capture_tx, .filter = nullptr };
@@ -124,7 +135,9 @@ static void init_node(canard_t* const     self,
     *cap           = tx_capture_t{};
     cap->now       = 0;
     cap->accept_tx = true;
-    cap->count     = 0;
+    cap->accept_budget.fill(static_cast<size_t>(-1));
+    cap->accepted = 0;
+    cap->count    = 0;
     mem_pool_new(pool);
     TEST_ASSERT_TRUE(
       canard_new(self, &capture_vtable, mem_pool_make(pool), CANARD_IFACE_BITMAP_ALL, queue_capacity, 42U, 0U));
@@ -265,7 +278,59 @@ static void test_tx_queue_sacrifice_multiple_rounds()
 }
 
 // =====================================================================================================================
-// Test 4: test_tx_queue_capacity_exceeded
+// Test 4: test_tx_queue_sacrifice_completed_on_healthy_iface
+//   An older transfer that is in progress on a healthy interface must outlive later transfers that are already done
+//   there but remain queued behind a dead redundant interface.
+// =====================================================================================================================
+static void test_tx_queue_sacrifice_completed_on_healthy_iface()
+{
+    canard_t     self = {};
+    tx_capture_t cap  = {};
+    mem_pool_t   pool = {};
+    init_node(&self, &cap, &pool, 10U, 42U);
+    self.tx.fd = false;
+
+    const uint_least8_t        big_data[13] = {};
+    const canard_bytes_chain_t big_payload  = make_payload(big_data, sizeof(big_data));
+    TEST_ASSERT_TRUE(canard_publish_16b(&self, 10000, 3U, canard_prio_low, 250U, 10U, big_payload, nullptr));
+    cap.accept_budget[0] = 1U;
+    canard_poll(&self, 1U);
+    TEST_ASSERT_EQUAL_size_t(1U, cap.accepted);
+    TEST_ASSERT_EQUAL_UINT8(10U, tid_from_tail(cap.records[0].tail));
+
+    const canard_bytes_chain_t single_payload = make_empty_payload();
+    for (size_t i = 0; i < 7U; i++) {
+        TEST_ASSERT_TRUE(canard_publish_16b(
+          &self, 10000, 3U, canard_prio_nominal, 251U, static_cast<uint_least8_t>(i), single_payload, nullptr));
+    }
+    cap.accept_budget[0] = 7U;
+    canard_poll(&self, 1U);
+    TEST_ASSERT_EQUAL_size_t(10U, self.tx.queue_size);
+    TEST_ASSERT_EQUAL_size_t(8U, cap.accepted);
+
+    TEST_ASSERT_TRUE(canard_publish_16b(&self, 10000, 3U, canard_prio_nominal, 252U, 9U, single_payload, nullptr));
+    TEST_ASSERT_EQUAL_UINT64(1U, self.err.tx_sacrifice);
+
+    cap.accept_budget[0] = 3U;
+    canard_poll(&self, 1U);
+    TEST_ASSERT_EQUAL_size_t(11U, cap.accepted);
+    TEST_ASSERT_EQUAL_UINT8(2U, canard_pending_ifaces(&self));
+    size_t big_frames = 0U;
+    for (size_t i = 0; i < cap.count; i++) {
+        if ((cap.records[i].iface_index == 0U) && cap.records[i].accepted &&
+            (tid_from_tail(cap.records[i].tail) == 10U)) {
+            big_frames++;
+        }
+    }
+    TEST_ASSERT_EQUAL_size_t(3U, big_frames);
+    TEST_ASSERT_EQUAL_UINT8(10U, tid_from_tail(cap.records[cap.count - 1U].tail));
+
+    canard_destroy(&self);
+    mem_pool_verify_no_leaks(&pool);
+}
+
+// =====================================================================================================================
+// Test 5: test_tx_queue_capacity_exceeded
 //   queue_capacity=2. Publish multiframe needing 4 frames.
 //   Even after sacrificing everything, can't fit. Returns false. err.tx_capacity=1.
 // =====================================================================================================================
@@ -677,6 +742,7 @@ int main()
     RUN_TEST(test_tx_queue_sacrifice_oldest);
     RUN_TEST(test_tx_queue_sacrifice_multiframe_reclaims_all);
     RUN_TEST(test_tx_queue_sacrifice_multiple_rounds);
+    RUN_TEST(test_tx_queue_sacrifice_completed_on_healthy_iface);
     RUN_TEST(test_tx_queue_capacity_exceeded);
     RUN_TEST(test_tx_queue_capacity_boundary);
     RUN_TEST(test_tx_queue_deadline_expiration);
