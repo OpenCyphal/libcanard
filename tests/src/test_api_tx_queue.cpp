@@ -5,6 +5,7 @@
 
 #include "helpers.h"
 #include <unity.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdlib>
@@ -159,6 +160,11 @@ static canard_bytes_chain_t make_empty_payload()
         .bytes = { .size = 0U, .data = nullptr },
         .next  = nullptr,
     };
+}
+
+static size_t random_below(const size_t bound)
+{
+    return static_cast<size_t>(rand()) % bound; // NOLINT(*-predictable-rand)
 }
 
 // Extract transfer-ID from the tail byte of a Cyphal v1 frame: lower 5 bits.
@@ -728,6 +734,123 @@ static void test_tx_backpressure_resumes()
 }
 
 // =====================================================================================================================
+// Test 17: test_tx_queue_ordering_every_iface
+//   Publish transfers of various priorities on all interfaces, two per CAN ID, neither in the ascending nor in the
+//   descending order. Every interface follows the priority, then FIFO.
+// =====================================================================================================================
+static void test_tx_queue_ordering_every_iface()
+{
+    canard_t     self = {};
+    tx_capture_t cap  = {};
+    mem_pool_t   pool = {};
+    init_node(&self, &cap, &pool, 16U, 42U);
+
+    const std::array<canard_prio_t, 5> priorities = {
+        canard_prio_low, canard_prio_exceptional, canard_prio_nominal, canard_prio_fast, canard_prio_optional
+    };
+    const std::array<uint_least8_t, 10> expected_tid = { 1U, 6U, 3U, 8U, 2U, 7U, 0U, 5U, 4U, 9U };
+    for (size_t i = 0; i < expected_tid.size(); i++) {
+        TEST_ASSERT_TRUE(canard_publish_16b(&self,
+                                            10000,
+                                            CANARD_IFACE_BITMAP_ALL,
+                                            priorities.at(i % priorities.size()),
+                                            850U,
+                                            static_cast<uint_least8_t>(i),
+                                            make_empty_payload(),
+                                            nullptr));
+    }
+
+    for (size_t iface = 0; iface < CANARD_IFACE_COUNT; iface++) {
+        cap.count = 0;
+        canard_poll(&self, static_cast<uint_least8_t>(1U << iface));
+        TEST_ASSERT_EQUAL_size_t(expected_tid.size(), cap.count);
+        for (size_t i = 0; i < expected_tid.size(); i++) {
+            TEST_ASSERT_EQUAL_UINT8(iface, cap.records.at(i).iface_index);
+            TEST_ASSERT_EQUAL_UINT8(expected_tid.at(i), tid_from_tail(cap.records.at(i).tail));
+        }
+    }
+
+    canard_destroy(&self);
+    mem_pool_verify_no_leaks(&pool);
+}
+
+// =====================================================================================================================
+// Test 18: test_tx_queue_ordering_uneven_progress
+//   Publish random transfers while each interface accepts frames at its own random rate, possibly none at all.
+//   Each interface always offers the oldest frame with the lowest CAN ID, regardless of the other interfaces.
+// =====================================================================================================================
+static void test_tx_queue_ordering_uneven_progress()
+{
+    struct frame_t
+    {
+        uint32_t      can_id = UINT32_MAX; // Invalid if there is no frame or it is already accepted.
+        uint_least8_t tail   = 0;
+    };
+    const std::array<uint_least8_t, 8> data = {};
+    for (size_t round = 0; round < 100U; round++) {
+        canard_t     self = {};
+        tx_capture_t cap  = {};
+        mem_pool_t   pool = {};
+        init_node(&self, &cap, &pool, 64U, 42U);
+        self.tx.fd = false;
+
+        std::array<std::array<frame_t, 64>, CANARD_IFACE_COUNT> pending = {}; // In the order of publication.
+
+        const auto poll_and_verify = [&](const size_t iface, const size_t budget) {
+            const auto next = [&]() -> frame_t& {
+                return *std::ranges::min_element(pending.at(iface), {}, &frame_t::can_id);
+            };
+            const auto backlog = static_cast<size_t>(
+              std::ranges::count_if(pending.at(iface), [](const frame_t& x) { return x.can_id < UINT32_MAX; }));
+            cap.count                   = 0;
+            cap.accept_budget.at(iface) = budget;
+            canard_poll(&self, static_cast<uint_least8_t>(1U << iface));
+            TEST_ASSERT_EQUAL_size_t(std::min(backlog, budget + 1U), cap.count);
+            for (size_t i = 0; i < cap.count; i++) {
+                const tx_record_t& rec = cap.records.at(i);
+                TEST_ASSERT_EQUAL_size_t(iface, rec.iface_index);
+                TEST_ASSERT_EQUAL_HEX32(next().can_id, rec.can_id);
+                TEST_ASSERT_EQUAL_HEX8(next().tail, rec.tail);
+                if (rec.accepted) {
+                    next() = {};
+                }
+            }
+        };
+
+        std::array<size_t, CANARD_IFACE_COUNT> rate = {};
+        std::ranges::generate(rate, [] { return 1U + random_below(4U); });
+        for (size_t n = 0; n < CANARD_TRANSFER_ID_MODULO; n++) {
+            const auto     tid    = static_cast<uint_least8_t>((n + round) % CANARD_TRANSFER_ID_MODULO);
+            const auto     bitmap = static_cast<uint_least8_t>(1U + random_below(CANARD_IFACE_BITMAP_ALL));
+            const auto     prio   = static_cast<canard_prio_t>(random_below(CANARD_PRIO_COUNT));
+            const auto     sid    = static_cast<uint16_t>(0x4000U << random_below(2U));
+            const bool     multi  = random_below(2U) > 0U; // Two frames or one.
+            const uint32_t can_id =
+              (static_cast<uint32_t>(prio) << 26U) | (static_cast<uint32_t>(sid) << 8U) | (1U << 7U) | 42U;
+            TEST_ASSERT_TRUE(canard_publish_16b(
+              &self, 10000, bitmap, prio, sid, tid, make_payload(data.data(), multi ? data.size() : 0U), nullptr));
+            for (size_t i = 0; i < CANARD_IFACE_COUNT; i++) {
+                if ((bitmap & (1U << i)) != 0U) {
+                    pending.at(i).at(n * 2U) = { can_id, static_cast<uint_least8_t>((multi ? 0xA0U : 0xE0U) | tid) };
+                    if (multi) {
+                        pending.at(i).at((n * 2U) + 1U) = { can_id, static_cast<uint_least8_t>(0x40U | tid) };
+                    }
+                }
+                poll_and_verify(i, random_below(rate.at(i)));
+            }
+        }
+        for (size_t i = 0; i < CANARD_IFACE_COUNT; i++) {
+            poll_and_verify(i, pending.at(i).size());
+        }
+        TEST_ASSERT_EQUAL_size_t(0U, self.tx.queue_size);
+        TEST_ASSERT_EQUAL_UINT64(0U, self.err.tx_sacrifice);
+
+        canard_destroy(&self);
+        mem_pool_verify_no_leaks(&pool);
+    }
+}
+
+// =====================================================================================================================
 // Test runner
 // =====================================================================================================================
 
@@ -756,6 +879,8 @@ int main()
     RUN_TEST(test_tx_oom_transfer_allocation);
     RUN_TEST(test_tx_v0_always_classic_can);
     RUN_TEST(test_tx_backpressure_resumes);
+    RUN_TEST(test_tx_queue_ordering_every_iface);
+    RUN_TEST(test_tx_queue_ordering_uneven_progress);
 
     return UNITY_END();
 }

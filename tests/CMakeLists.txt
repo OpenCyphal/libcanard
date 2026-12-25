@@ -106,6 +106,8 @@ gen_test_single(test_api_tx "${library_dir}/canard.c;src/test_api_tx.cpp")
 gen_test_single(test_api_rx "${library_dir}/canard.c;src/test_api_rx.cpp")
 gen_test_single(test_api_roundtrip "${library_dir}/canard.c;src/test_api_roundtrip.cpp")
 gen_test_single(test_api_tx_queue "${library_dir}/canard.c;src/test_api_tx_queue.cpp")
+gen_test(test_api_tx_queue_iface8 "${library_dir}/canard.c;src/test_api_tx_queue.cpp"
+        "CANARD_IFACE_COUNT=8U" "-m32" "-m32" "11")
 gen_test_single(test_api_rx_edge "${library_dir}/canard.c;src/test_api_rx_edge.cpp")
 gen_test_single(test_api_lifecycle "${library_dir}/canard.c;src/test_api_lifecycle.cpp")
 
