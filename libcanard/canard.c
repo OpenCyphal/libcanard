@@ -483,11 +483,24 @@ static void tx_free_payload(canard_t* const self, tx_transfer_t* const tr)
     }
 }
 
+static tx_transfer_t* tx_pending_node_to_transfer(const canard_tree_t* const node, const byte_t iface_index)
+{
+    return (tx_transfer_t*)ptr_unbias(
+      node, offsetof(tx_transfer_t, index_pending) + (((size_t)iface_index) * sizeof(canard_tree_t)));
+}
+
+typedef struct
+{
+    const tx_transfer_t* transfer;
+    byte_t               iface_index;
+} tx_pending_key_t;
+
 // Smaller CAN ID on the left, then smaller seqno on the left.
 static int32_t tx_cavl_compare_pending_order(const void* const user, const canard_tree_t* const node)
 {
-    const tx_transfer_t* const lhs = (const tx_transfer_t*)user;
-    const tx_transfer_t* const rhs = CAVL2_TO_OWNER(node, tx_transfer_t, index_pending[0]); // clang-format off
+    const tx_pending_key_t* const key = (const tx_pending_key_t*)user; // clang-format off
+    const tx_transfer_t* const    lhs = key->transfer;
+    const tx_transfer_t* const    rhs = tx_pending_node_to_transfer(node, key->iface_index);
     if (lhs->can_id_msb < rhs->can_id_msb) { return -1; }
     if (lhs->can_id_msb > rhs->can_id_msb) { return +1; }
     return (lhs->seqno < rhs->seqno) ? -1 : +1; // clang-format on
@@ -507,8 +520,9 @@ static void tx_make_pending(canard_t* const self, tx_transfer_t* const tr)
 {
     FOREACH_IFACE (i) { // Enqueue for transmission unless it's there already (stalled interface?)
         if ((tr->cursor[i] != NULL) && !cavl2_is_inserted(self->tx.pending[i], &tr->index_pending[i])) {
+            const tx_pending_key_t     key  = { .transfer = tr, .iface_index = (byte_t)i };
             const canard_tree_t* const tree = cavl2_find_or_insert(
-              &self->tx.pending[i], tr, tx_cavl_compare_pending_order, &tr->index_pending[i], cavl2_trivial_factory);
+              &self->tx.pending[i], &key, tx_cavl_compare_pending_order, &tr->index_pending[i], cavl2_trivial_factory);
             CANARD_ASSERT(tree == &tr->index_pending[i]);
             (void)tree;
         }
@@ -818,12 +832,6 @@ static bool tx_push(canard_t* const            self,
     enlist_tail(&self->tx.agewise, &tr->list_agewise);
     tx_make_pending(self, tr);
     return true;
-}
-
-static tx_transfer_t* tx_pending_node_to_transfer(const canard_tree_t* const node, const byte_t iface_index)
-{
-    return (tx_transfer_t*)ptr_unbias(
-      node, offsetof(tx_transfer_t, index_pending) + (((size_t)iface_index) * sizeof(canard_tree_t)));
 }
 
 static void tx_eject_pending(canard_t* const self, const byte_t iface_index)
